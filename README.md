@@ -2,7 +2,7 @@
 
 **HM tracker** adalah aplikasi Android pencatat keuangan pribadi berbasis **Rust + Slint + SQLite** yang dirancang sepenuhnya **offline-first**, cepat, minimalis, dan privat.
 
-- **100% Privat & Offline**: Tidak ada akun, login, OTP, cloud sync, iklan, analitik, atau izin `INTERNET` pada `AndroidManifest.xml`.
+- **100% Privat & Offline**: Tanpa adanya akun, login, OTP, cloud sync, iklan, analitik, atau izin `INTERNET` pada `AndroidManifest.xml`.
 - **Cepat**: Alur pencatatan dirancang ≤ 4 ketukan dari layar utama (`FAB +` → ketik nominal → pilih kategori → `Simpan`).
 - **Kebenaran Data**: Nominal disimpan sebagai integer Rupiah (`i64`) tanpa desimal, tanggal transaksi disimpan sebagai `YYYY-MM-DD`, audit timestamp dalam epoch milliseconds UTC, dan seluruh agregasi keuangan dihitung langsung di SQLite (dengan `deleted_at IS NULL`).
 
