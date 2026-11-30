@@ -1,0 +1,283 @@
+import { Theme } from "theme.slint";
+import { Card, PrimaryButton, GhostButton, AppIcon } from "components.slint";
+
+export component OnboardingView inherits Rectangle {
+    in property <int> step: 1; // 1 or 2
+    in property <string> income-display: "Rp0";
+    in property <string> selected-theme: "system";
+
+    callback next-step();
+    callback prev-step();
+    callback skip-onboarding();
+    callback keypad-press(string);
+    callback select-theme(string);
+    callback finish-onboarding();
+
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding: 20px;
+        spacing: 16px;
+        alignment: space-between;
+
+        // Top bar with step indicator & Lewati button
+        HorizontalLayout {
+            alignment: space-between;
+            height: Theme.touch-min;
+
+            Text {
+                text: root.step == 1 ? "Langkah 1 dari 2" : "Langkah 2 dari 2";
+                color: Theme.text-secondary;
+                font-size: 13px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+
+            Rectangle {
+                width: 84px;
+                height: Theme.touch-min;
+                border-radius: Theme.radius-sm;
+                background: skip-ta.pressed ? Theme.surface-muted : transparent;
+
+                Text {
+                    text: "Lewati";
+                    color: Theme.accent;
+                    font-size: 14px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                skip-ta := TouchArea {
+                    clicked => { root.skip-onboarding(); }
+                }
+            }
+        }
+
+        if root.step == 1 : VerticalLayout {
+            vertical-stretch: 1;
+            alignment: center;
+            spacing: 20px;
+
+            Rectangle {
+                width: 72px;
+                height: 72px;
+                x: (parent.width - self.width) / 2;
+                border-radius: 20px;
+                background: Theme.accent-soft;
+
+                AppIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    name: "wallet";
+                    tint: Theme.accent;
+                    icon-size: 36px;
+                }
+            }
+
+            Text {
+                text: "HM(Habit and Money) Tracker";
+                color: Theme.text-primary;
+                font-size: 24px;
+                font-weight: 800;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: "Catat pengeluaran dan pemasukan dalam hitungan detik. Tenang, cepat, dan sepenuhnya milikmu.";
+                color: Theme.text-secondary;
+                font-size: 15px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+
+            Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    Text {
+                        text: "• 100% Offline — tanpa akun, tanpa login, tanpa internet.";
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "• Cepat — catat transaksi kurang dari 5 detik dari layar utama.";
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "• Privat — seluruh data tersimpan lokal di perangkatmu.";
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+
+        if root.step == 2 : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: 12px;
+
+            Text {
+                text: "Atur Preferensi Awal";
+                color: Theme.text-primary;
+                font-size: 22px;
+                font-weight: 800;
+            }
+
+            Text {
+                text: "Opsional: masukkan pemasukan bulan ini agar sisa uang langsung terhitung.";
+                color: Theme.text-secondary;
+                font-size: 13px;
+                wrap: word-wrap;
+            }
+
+            Card {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 4px;
+                    Text {
+                        text: "Pemasukan Bulan Ini (Opsional)";
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                    }
+                    Text {
+                        text: root.income-display;
+                        color: Theme.text-primary;
+                        font-size: 26px;
+                        font-weight: 800;
+                    }
+                }
+            }
+
+            // Compact custom keypad for optional initial income
+            VerticalLayout {
+                spacing: 6px;
+                for row in [
+                    ["1", "2", "3"],
+                    ["4", "5", "6"],
+                    ["7", "8", "9"],
+                    ["000", "0", "BACK"],
+                ] : HorizontalLayout {
+                    spacing: 6px;
+                    for key in row : Rectangle {
+                        horizontal-stretch: 1;
+                        height: Theme.touch-min;
+                        background: transparent;
+                        property <length> inset: k-ta.pressed ? 2.5px : 0px;
+
+                        Rectangle {
+                            x: parent.inset;
+                            y: parent.inset;
+                            width: parent.width - (parent.inset * 2);
+                            height: parent.height - (parent.inset * 2);
+                            border-radius: Theme.radius-sm;
+                            background: k-ta.pressed ? Theme.accent-soft : Theme.surface;
+                            border-width: 1px;
+                            border-color: k-ta.pressed ? Theme.accent.with-alpha(0.55) : Theme.border;
+                            animate x, y, width, height { duration: 85ms; easing: ease-out-quad; }
+                            animate background, border-color { duration: 100ms; easing: ease-out-quad; }
+
+                            if key != "BACK" : Text {
+                                text: key;
+                                color: k-ta.pressed ? Theme.accent : Theme.text-primary;
+                                font-size: 16px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                animate color { duration: 90ms; easing: ease-out-quad; }
+                            }
+                            if key == "BACK" : AppIcon {
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                name: "backspace";
+                                tint: k-ta.pressed ? Theme.accent : Theme.text-primary;
+                            }
+                        }
+
+                        k-ta := TouchArea {
+                            clicked => { root.keypad-press(key); }
+                        }
+                    }
+                }
+            }
+
+            // Theme selector
+            VerticalLayout {
+                spacing: 6px;
+                Text {
+                    text: "Tema Tampilan";
+                    color: Theme.text-secondary;
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    for t in [
+                        { id: "system", label: "Ikuti sistem" },
+                        { id: "light", label: "Terang" },
+                        { id: "dark", label: "Gelap" },
+                    ] : Rectangle {
+                        horizontal-stretch: 1;
+                        height: Theme.touch-min;
+                        background: transparent;
+                        property <length> inset: ob-th-ta.pressed ? 2px : 0px;
+
+                        Rectangle {
+                            x: parent.inset;
+                            y: parent.inset;
+                            width: parent.width - (parent.inset * 2);
+                            height: parent.height - (parent.inset * 2);
+                            border-radius: Theme.radius-sm;
+                            background: root.selected-theme == t.id ? Theme.accent-soft :
+                                        (ob-th-ta.pressed ? Theme.surface-muted : Theme.surface);
+                            border-width: 1px;
+                            border-color: root.selected-theme == t.id ? Theme.accent : Theme.border;
+                            animate x, y, width, height { duration: 95ms; easing: ease-out-quad; }
+                            animate background, border-color { duration: 150ms; easing: ease-out-quad; }
+
+                            Text {
+                                text: t.label;
+                                color: root.selected-theme == t.id ? Theme.accent : Theme.text-primary;
+                                font-size: 12px;
+                                font-weight: root.selected-theme == t.id ? 700 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                animate color { duration: 150ms; easing: ease-out-quad; }
+                            }
+                        }
+
+                        ob-th-ta := TouchArea {
+                            clicked => { root.select-theme(t.id); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Bottom CTA buttons
+        if root.step == 1 : PrimaryButton {
+            label: "Lanjut";
+            clicked => { root.next-step(); }
+        }
+
+        if root.step == 2 : HorizontalLayout {
+            spacing: 10px;
+            GhostButton {
+                width: 100px;
+                label: "Kembali";
+                clicked => { root.prev-step(); }
+            }
+            PrimaryButton {
+                horizontal-stretch: 1;
+                label: "Mulai Sekarang";
+                clicked => { root.finish-onboarding(); }
+            }
+        }
+    }
+}

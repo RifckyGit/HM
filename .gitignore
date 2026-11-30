@@ -1,0 +1,50 @@
+# Rust / Cargo build outputs
+/target/
+**/*.rs.bk
+
+# Android / Gradle build outputs & compiled binaries
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/app/src/main/jniLibs/
+/android/local.properties
+*.apk
+*.aab
+*.ap_
+*.dex
+*.so
+
+# Local app runtime database & exports
+/.duitku-data/
+*.db
+*.db-shm
+*.db-wal
+
+# Generic dependencies & build directories
+node_modules/
+.venv/
+venv/
+dist/
+build/
+
+# Secrets, environment files & signing keystores
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.pem
+*.key
+*credentials*.json
+*secret*
+
+# IDE & OS system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*.swo
+*~

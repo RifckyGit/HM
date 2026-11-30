@@ -1,0 +1,93 @@
+import { Palette } from "std-widgets.slint";
+
+export struct UiCategory {
+    id: string,
+    name: string,
+    kind: string,
+    icon: string,
+    color_hex: string,
+    tint: color,
+    is_system: bool,
+    is_archived: bool,
+    tx_count: int,
+}
+
+export struct UiBreakdownItem {
+    id: string,
+    name: string,
+    icon: string,
+    tint: color,
+    total_text: string,
+    share_pct_text: string,
+    share_ratio: float,
+    count_text: string,
+}
+
+export struct UiTxItem {
+    id: string,
+    kind: string,
+    amount_text: string,
+    raw_amount_text: string,
+    category_id: string,
+    category_name: string,
+    category_icon: string,
+    category_tint: color,
+    occurred_on: string,
+    occurred_label: string,
+    is_future: bool,
+    note: string,
+}
+
+export struct UiHistoryRow {
+    is_header: bool,
+    is_load_more: bool,
+    header_date: string,
+    header_total: string,
+    tx: UiTxItem,
+}
+
+export struct UiSeriesBar {
+    key: string,
+    label: string,
+    value_text: string,
+    delta_text: string,
+    ratio: float,
+    is_highlighted: bool,
+}
+
+export global Theme {
+    in-out property <string> mode: "system"; // "system" | "light" | "dark"
+    out property <bool> is-dark: root.mode == "dark" ? true : (root.mode == "light" ? false : Palette.color-scheme == ColorScheme.dark);
+
+    // Minimalist single primary accent (Calm Teal)
+    out property <color> accent: root.is-dark ? #14B8A6 : #0D9488;
+    out property <color> accent-soft: root.is-dark ? #133735 : #E6F7F5;
+    out property <color> on-accent: #FFFFFF;
+
+    // Neutral surfaces
+    out property <color> bg: root.is-dark ? #0B0F14 : #F6F8FA;
+    out property <color> surface: root.is-dark ? #141B23 : #FFFFFF;
+    out property <color> surface-muted: root.is-dark ? #1E2733 : #EEF2F6;
+    out property <color> border: root.is-dark ? #283444 : #E2E8F0;
+
+    // Typography colors
+    out property <color> text-primary: root.is-dark ? #F1F5F9 : #0F172A;
+    out property <color> text-secondary: root.is-dark ? #94A3B8 : #64748B;
+    out property <color> text-muted: root.is-dark ? #64748B : #94A3B8;
+
+    // Semantic income / expense / danger
+    out property <color> income: root.is-dark ? #34D399 : #059669;
+    out property <color> income-soft: root.is-dark ? #0F2E24 : #ECFDF5;
+    out property <color> expense: root.is-dark ? #F87171 : #DC2626;
+    out property <color> expense-soft: root.is-dark ? #32181B : #FEF2F2;
+    out property <color> danger: #EF4444;
+
+    out property <length> radius-sm: 10px;
+    out property <length> radius-md: 14px;
+    out property <length> radius-lg: 20px;
+    out property <length> touch-min: 48px;
+
+    // Safe area insets (populated dynamically from Android WindowInsets; 0px on desktop)
+    in-out property <length> safe-top: 0px;
+    in-out property <length> safe-bottom: 0px;
+}

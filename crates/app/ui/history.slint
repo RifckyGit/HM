@@ -1,0 +1,417 @@
+import { ListView, ScrollView, LineEdit } from "std-widgets.slint";
+import { Theme, UiHistoryRow, UiCategory, UiTxItem } from "theme.slint";
+import { AppIcon, Card, CategoryBadge, EmptyStateCard, GhostButton } from "components.slint";
+
+component SwipeableTxRow inherits Rectangle {
+    in property <UiTxItem> tx;
+    callback open-detail(string);
+    callback swipe-delete(string);
+
+    property <length> drag-offset: 0px;
+
+    height: 68px;
+    clip: true;
+    background: transparent;
+
+    // Red swipe-left reveal background
+    Rectangle {
+        x: 16px;
+        width: parent.width - 32px;
+        height: 60px;
+        y: 4px;
+        border-radius: Theme.radius-md;
+        background: Theme.danger;
+
+        HorizontalLayout {
+            padding-right: 18px;
+            alignment: end;
+            AppIcon {
+                y: (parent.height - self.height) / 2;
+                name: "trash";
+                tint: #FFFFFF;
+                icon-size: 20px;
+            }
+        }
+    }
+
+    // Foreground transaction card
+    Rectangle {
+        x: 16px + root.drag-offset;
+        width: parent.width - 32px;
+        height: 60px;
+        y: 4px;
+        border-radius: Theme.radius-md;
+        background: swipe-ta.pressed ? Theme.surface-muted : Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border;
+        animate background { duration: 100ms; easing: ease-out-quad; }
+        animate x { duration: swipe-ta.pressed ? 0ms : 160ms; easing: ease-out-quad; }
+
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            spacing: 10px;
+            alignment: space-between;
+
+            HorizontalLayout {
+                horizontal-stretch: 1;
+                spacing: 10px;
+
+                CategoryBadge {
+                    y: (parent.height - self.height) / 2;
+                    icon: root.tx.category_icon;
+                    tint: root.tx.category_tint;
+                    badge-size: 38px;
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: root.tx.note != "" ? root.tx.note : root.tx.category_name;
+                            color: Theme.text-primary;
+                            font-size: 14px;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        if root.tx.is_future : Rectangle {
+                            width: 78px;
+                            height: 18px;
+                            border-radius: 9px;
+                            background: Theme.accent-soft;
+                            Text {
+                                text: "Tanggal depan";
+                                color: Theme.accent;
+                                font-size: 9px;
+                                font-weight: 700;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: root.tx.category_name + " · " + root.tx.occurred_on;
+                        color: Theme.text-secondary;
+                        font-size: 11px;
+                        overflow: elide;
+                    }
+                }
+            }
+
+            Text {
+                text: root.tx.amount_text;
+                color: root.tx.kind == "income" ? Theme.income : Theme.expense;
+                font-size: 14px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+        }
+
+        swipe-ta := TouchArea {
+            moved => {
+                if (self.pressed) {
+                    let dx = self.mouse-x - self.pressed-x;
+                    if (dx < 0px) {
+                        root.drag-offset = Math.max(-96px, dx);
+                    } else {
+                        root.drag-offset = 0px;
+                    }
+                }
+            }
+            pointer-event(ev) => {
+                if (ev.kind == PointerEventKind.up || ev.kind == PointerEventKind.cancel) {
+                    if (root.drag-offset <= -68px) {
+                        root.drag-offset = 0px;
+                        root.swipe-delete(root.tx.id);
+                    } else {
+                        root.drag-offset = 0px;
+                    }
+                }
+            }
+            clicked => {
+                let dx = self.mouse-x - self.pressed-x;
+                if (dx > -10px && dx < 10px) {
+                    root.open-detail(root.tx.id);
+                }
+            }
+        }
+    }
+}
+
+export component HistoryView inherits Rectangle {
+    in-out property <string> search-query: "";
+    in property <bool> filters-open: false;
+    in property <string> filter-kind: ""; // "" | "expense" | "income"
+    in property <string> filter-category-id: "";
+    in-out property <string> filter-from: "";
+    in-out property <string> filter-to: "";
+    in property <[UiCategory]> all-categories: [];
+    in property <[UiHistoryRow]> rows: [];
+    in property <int> total-count: 0;
+
+    callback search-edited(string);
+    callback toggle-filters();
+    callback set-filter-kind(string);
+    callback set-filter-category(string);
+    callback set-date-range(string, string);
+    callback reset-filters();
+    callback load-more();
+    callback open-tx-detail(string);
+    callback swipe-delete-tx(string);
+
+    background: Theme.bg;
+
+    VerticalLayout {
+        padding-top: 12px;
+        spacing: 8px;
+
+        // Search bar + Filter toggle
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            height: Theme.touch-min;
+
+            LineEdit {
+                horizontal-stretch: 1;
+                height: Theme.touch-min;
+                text <=> root.search-query;
+                placeholder-text: "Cari catatan atau kategori...";
+                edited(q) => { root.search-edited(q); }
+            }
+
+            Rectangle {
+                width: 82px;
+                height: Theme.touch-min;
+                background: transparent;
+                property <length> inset: filter-ta.pressed ? 2px : 0px;
+
+                Rectangle {
+                    x: parent.inset;
+                    y: parent.inset;
+                    width: parent.width - (parent.inset * 2);
+                    height: parent.height - (parent.inset * 2);
+                    border-radius: Theme.radius-sm;
+                    background: root.filters-open ? Theme.accent-soft :
+                                (filter-ta.pressed ? Theme.surface-muted : Theme.surface);
+                    border-width: 1px;
+                    border-color: root.filters-open ? Theme.accent : Theme.border;
+
+                    animate x, y, width, height { duration: 95ms; easing: ease-out-quad; }
+                    animate background, border-color { duration: 140ms; easing: ease-out-quad; }
+
+                    Text {
+                        text: "Filter";
+                        color: root.filters-open ? Theme.accent : Theme.text-primary;
+                        font-size: 13px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        animate color { duration: 140ms; easing: ease-out-quad; }
+                    }
+                }
+
+                filter-ta := TouchArea { clicked => { root.toggle-filters(); } }
+            }
+        }
+
+        // Expandable Filter Panel
+        if root.filters-open : Rectangle {
+            background: transparent;
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                Card {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+
+                        // Kind filter
+                        HorizontalLayout {
+                            spacing: 6px;
+                            for k in [
+                                { id: "", label: "Semua" },
+                                { id: "expense", label: "Pengeluaran" },
+                                { id: "income", label: "Pemasukan" },
+                            ] : Rectangle {
+                                horizontal-stretch: 1;
+                                height: 40px;
+                                border-radius: Theme.radius-sm;
+                                background: root.filter-kind == k.id ? Theme.accent-soft :
+                                            (fk-ta.pressed ? Theme.surface-muted : Theme.bg);
+                                border-width: 1px;
+                                border-color: root.filter-kind == k.id ? Theme.accent : Theme.border;
+
+                                animate background, border-color { duration: 130ms; easing: ease-out-quad; }
+
+                                Text {
+                                    text: k.label;
+                                    color: root.filter-kind == k.id ? Theme.accent : Theme.text-secondary;
+                                    font-size: 12px;
+                                    font-weight: root.filter-kind == k.id ? 700 : 500;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 130ms; easing: ease-out-quad; }
+                                }
+
+                                fk-ta := TouchArea { clicked => { root.set-filter-kind(k.id); } }
+                            }
+                        }
+
+                        // Category chips (includes archived categories)
+                        ScrollView {
+                            height: 42px;
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Rectangle {
+                                    width: 96px;
+                                    height: 38px;
+                                    border-radius: Theme.radius-sm;
+                                    background: root.filter-category-id == "" ? Theme.accent-soft :
+                                                (allc-ta.pressed ? Theme.surface-muted : Theme.bg);
+                                    border-width: 1px;
+                                    border-color: root.filter-category-id == "" ? Theme.accent : Theme.border;
+                                    animate background, border-color { duration: 130ms; easing: ease-out-quad; }
+                                    Text {
+                                        text: "Semua Kategori";
+                                        color: root.filter-category-id == "" ? Theme.accent : Theme.text-secondary;
+                                        font-size: 11px;
+                                        font-weight: 600;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                    allc-ta := TouchArea { clicked => { root.set-filter-category(""); } }
+                                }
+
+                                for cat in root.all-categories : Rectangle {
+                                    min-width: 84px;
+                                    height: 38px;
+                                    border-radius: Theme.radius-sm;
+                                    background: root.filter-category-id == cat.id ? cat.tint.with-alpha(0.2) :
+                                                (fc-ta.pressed ? Theme.surface-muted : Theme.bg);
+                                    border-width: 1px;
+                                    border-color: root.filter-category-id == cat.id ? cat.tint : Theme.border;
+                                    animate background, border-color { duration: 130ms; easing: ease-out-quad; }
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 10px;
+                                        Text {
+                                            text: cat.is_archived ? (cat.name + " (Arsip)") : cat.name;
+                                            color: Theme.text-primary;
+                                            font-size: 11px;
+                                            font-weight: root.filter-category-id == cat.id ? 700 : 500;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                    fc-ta := TouchArea { clicked => { root.set-filter-category(cat.id); } }
+                                }
+                            }
+                        }
+
+                        // Date range filter
+                        HorizontalLayout {
+                            spacing: 6px;
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                text <=> root.filter-from;
+                                placeholder-text: "Dari YYYY-MM-DD";
+                                edited(v) => { root.set-date-range(v, root.filter-to); }
+                            }
+                            LineEdit {
+                                horizontal-stretch: 1;
+                                text <=> root.filter-to;
+                                placeholder-text: "Sampai YYYY-MM-DD";
+                                edited(v) => { root.set-date-range(root.filter-from, v); }
+                            }
+                            Rectangle {
+                                width: 68px;
+                                height: 40px;
+                                border-radius: Theme.radius-sm;
+                                background: Theme.surface-muted;
+                                Text {
+                                    text: "Reset";
+                                    color: Theme.text-primary;
+                                    font-size: 12px;
+                                    font-weight: 600;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                TouchArea { clicked => { root.reset-filters(); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.rows.length == 0 : VerticalLayout {
+            padding: 16px;
+            EmptyStateCard {
+                title: "Tidak ada transaksi ditemukan";
+                subtitle: "Ubah kata kunci pencarian, atur ulang filter, atau catat transaksi baru.";
+            }
+        }
+
+        // Virtualized lazy list (50 items per batch)
+        if root.rows.length > 0 : ListView {
+            vertical-stretch: 1;
+
+            for row in root.rows : Rectangle {
+                height: row.is_header ? 40px : (row.is_load_more ? 72px : 68px);
+                background: transparent;
+
+                if row.is_header : HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 18px;
+                    padding-top: 10px;
+                    alignment: space-between;
+
+                    Text {
+                        text: row.header_date;
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        font-weight: 700;
+                        vertical-alignment: center;
+                    }
+
+                    Text {
+                        text: row.header_total;
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        font-weight: 600;
+                        vertical-alignment: center;
+                    }
+                }
+
+                if !row.is_header && !row.is_load_more : SwipeableTxRow {
+                    width: parent.width;
+                    tx: row.tx;
+                    open-detail(id) => { root.open-tx-detail(id); }
+                    swipe-delete(id) => { root.swipe-delete-tx(id); }
+                }
+
+                if row.is_load_more : HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 8px;
+                    padding-bottom: 16px;
+
+                    GhostButton {
+                        horizontal-stretch: 1;
+                        label: "Muat lebih banyak";
+                        clicked => { root.load-more(); }
+                    }
+                }
+            }
+        }
+
+        // Bottom nav spacer
+        Rectangle { height: 74px; background: transparent; }
+    }
+}

@@ -1,0 +1,592 @@
+import {
+    Theme, UiCategory, UiBreakdownItem, UiTxItem, UiHistoryRow, UiSeriesBar
+} from "theme.slint";
+import { AppIcon, SnackbarBanner, TransactionDetailModal } from "components.slint";
+import { OnboardingView } from "onboarding.slint";
+import { HomeView } from "home.slint";
+import { AddTransactionSheet } from "add.slint";
+import { HistoryView } from "history.slint";
+import { StatsView } from "stats.slint";
+import { SettingsView } from "settings.slint";
+
+export { Theme, UiCategory, UiBreakdownItem, UiTxItem, UiHistoryRow, UiSeriesBar }
+
+component NavTabButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active: false;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    min-width: 56px;
+    height: 68px;
+    background: transparent;
+
+    // Expanding pill indicator behind icon (0.75s smooth animation)
+    Rectangle {
+        y: 8px;
+        width: root.active ? 52px : (tab-ta.pressed ? 42px : 0px);
+        height: 30px;
+        x: (parent.width - self.width) / 2;
+        border-radius: 15px;
+        background: root.active ? Theme.accent-soft : Theme.surface-muted;
+        opacity: root.active ? 1.0 : (tab-ta.pressed ? 0.85 : 0.0);
+
+        animate width, opacity, background { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    }
+
+    // Icon with smooth 0.75s lift and color animation
+    AppIcon {
+        x: (parent.width - self.width) / 2;
+        y: tab-ta.pressed ? 15px : (root.active ? 12px : 13px);
+        name: root.icon;
+        tint: root.active ? Theme.accent : Theme.text-secondary;
+        icon-size: tab-ta.pressed ? 19px : 20px;
+
+        animate y, icon-size { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    }
+
+    // Label with smooth 0.75s color transition
+    Text {
+        x: 0px;
+        y: 43px;
+        width: parent.width;
+        text: root.label;
+        color: root.active ? Theme.accent : Theme.text-secondary;
+        font-size: 11px;
+        font-weight: root.active ? 700 : 500;
+        horizontal-alignment: center;
+
+        animate color { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    }
+
+    tab-ta := TouchArea {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: parent.height;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "HM(Habit and Money) Tracker";
+    preferred-width: 390px;
+    preferred-height: 844px;
+    background: Theme.bg;
+
+    // App shell routing
+    in-out property <bool> show-onboarding: false;
+    in-out property <int> onboarding-step: 1;
+    in-out property <string> onboarding-income-display: "Rp0";
+    in-out property <int> active-tab: 0; // 0: Ringkasan, 1: Riwayat, 2: Statistik, 3: Pengaturan
+
+    // Home / Summary properties
+    in-out property <string> home-period-kind: "month";
+    in-out property <bool> home-period-transitioning: false;
+    in-out property <int> home-period-transition-dir: 1;
+    in-out property <string> home-period-label: "";
+    in-out property <bool> home-can-prev: true;
+    in-out property <bool> home-can-next: false;
+    in-out property <bool> home-is-current-period: true;
+    in-out property <string> home-hero-caption: "Sisa Uang";
+    in-out property <string> home-hero-value: "Rp0";
+    in-out property <string> home-hero-subtext: "";
+    in-out property <bool> home-balance-negative: false;
+    in-out property <string> home-income-text: "Rp0";
+    in-out property <string> home-expense-text: "Rp0";
+    in-out property <int> home-tx-count: 0;
+    in-out property <string> home-avg-per-day: "Rp0";
+    in-out property <string> home-projected-expense: "Rp0";
+    in-out property <string> home-safe-to-spend: "Rp0";
+    in-out property <string> home-active-days: "0 hari";
+    in-out property <string> home-biggest-expense: "—";
+    in-out property <string> home-delta-pct: "";
+    in-out property <string> home-yearly-avg-month: "Rp0";
+    in-out property <[UiSeriesBar]> home-year-months-series: [];
+    in-out property <[UiBreakdownItem]> home-breakdown: [];
+    in-out property <[UiTxItem]> home-recent-tx: [];
+
+    // Add / Edit Bottom Sheet properties
+    in-out property <bool> add-sheet-open: false;
+    in-out property <bool> add-is-edit: false;
+    in-out property <string> add-kind: "expense";
+    in-out property <string> add-amount-display: "Rp0";
+    in-out property <bool> add-amount-valid: false;
+    in-out property <[UiCategory]> add-categories: [];
+    in-out property <string> add-selected-category-id: "";
+    in-out property <string> add-occurred-on: "";
+    in-out property <string> add-occurred-label: "";
+    in-out property <bool> add-is-future-date: false;
+    in-out property <string> add-note: "";
+    in-out property <int> add-note-len: 0;
+    in-out property <bool> add-can-save: false;
+
+    // History properties
+    in-out property <string> history-search: "";
+    in-out property <bool> history-filters-open: false;
+    in-out property <string> history-filter-kind: "";
+    in-out property <string> history-filter-category-id: "";
+    in-out property <string> history-filter-from: "";
+    in-out property <string> history-filter-to: "";
+    in-out property <[UiCategory]> history-all-categories: [];
+    in-out property <[UiHistoryRow]> history-rows: [];
+    in-out property <int> history-total-count: 0;
+
+    // Detail Modal properties
+    in-out property <bool> detail-open: false;
+    in-out property <UiTxItem> detail-tx;
+    in-out property <bool> detail-confirm-delete: false;
+
+    // Stats properties
+    in-out property <string> stats-kind: "month";
+    in-out property <bool> stats-period-transitioning: false;
+    in-out property <int> stats-period-transition-dir: 1;
+    in-out property <string> stats-period-label: "";
+    in-out property <bool> stats-can-prev: true;
+    in-out property <bool> stats-can-next: false;
+    in-out property <bool> stats-is-current-period: true;
+    in-out property <string> stats-chart-title: "Tren Pengeluaran";
+    in-out property <string> stats-max-axis: "Rp0";
+    in-out property <string> stats-avg-axis: "Rata-rata: Rp0";
+    in-out property <float> stats-avg-line-ratio: 0.0;
+    in-out property <string> stats-delta-badge: "";
+    in-out property <string> stats-total-expense: "Rp0";
+    in-out property <string> stats-secondary-avg: "";
+    in-out property <[UiSeriesBar]> stats-bars: [];
+    in-out property <string> stats-biggest-title: "—";
+    in-out property <string> stats-biggest-sub: "Belum ada pengeluaran";
+    in-out property <string> stats-peak-day-title: "—";
+    in-out property <string> stats-peak-day-sub: "Belum ada hari belanja";
+    in-out property <string> stats-active-days: "0 hari";
+    in-out property <string> stats-projected: "Rp0";
+    in-out property <string> stats-safe-to-spend: "Rp0";
+
+    // Settings & Category Management properties
+    in-out property <string> settings-subpage: "root";
+    in-out property <string> settings-cat-tab: "expense";
+    in-out property <[UiCategory]> settings-managed-categories: [];
+    in-out property <bool> settings-cat-form-open: false;
+    in-out property <string> settings-cat-edit-id: "";
+    in-out property <bool> settings-cat-edit-is-system: false;
+    in-out property <string> settings-cat-name: "";
+    in-out property <string> settings-cat-icon: "dots";
+    in-out property <string> settings-cat-color: "#14B8A6";
+    in-out property <int> settings-replace-step: 0;
+    in-out property <int> settings-wipe-step: 0;
+
+    // Snackbar properties
+    in-out property <bool> snackbar-shown: false;
+    in-out property <string> snackbar-message: "";
+    in-out property <bool> snackbar-show-undo: false;
+
+    // Callbacks wired to bridge.rs
+    callback onboarding-next();
+    callback onboarding-prev();
+    callback onboarding-skip();
+    callback onboarding-keypad(string);
+    callback onboarding-finish();
+
+    callback switch-tab(int);
+    callback set-theme-mode(string);
+
+    callback home-change-period-kind(string);
+    callback home-prev-period();
+    callback home-next-period();
+
+    callback open-add-transaction();
+    callback close-add-transaction();
+    callback add-toggle-kind(string);
+    callback add-keypad(string);
+    callback add-select-category(string);
+    callback add-shift-date(int);
+    callback add-set-today();
+    callback add-date-edited(string);
+    callback add-note-edited(string);
+    callback add-save();
+
+    callback history-search-edited(string);
+    callback history-toggle-filters();
+    callback history-set-kind(string);
+    callback history-set-category(string);
+    callback history-set-dates(string, string);
+    callback history-reset-filters();
+    callback history-load-more();
+    callback history-swipe-delete(string);
+
+    callback open-tx-detail(string);
+    callback close-tx-detail();
+    callback detail-edit(string);
+    callback detail-request-delete();
+    callback detail-cancel-delete();
+    callback detail-confirm-delete-tx(string);
+
+    callback snackbar-undo();
+
+    callback stats-change-kind(string);
+    callback stats-prev-period();
+    callback stats-next-period();
+
+    callback settings-navigate(string);
+    callback settings-select-cat-tab(string);
+    callback settings-open-new-cat();
+    callback settings-open-edit-cat(UiCategory);
+    callback settings-close-cat-form();
+    callback settings-select-cat-icon(string);
+    callback settings-select-cat-color(string);
+    callback settings-save-cat(string);
+    callback settings-toggle-archive-cat(string, bool);
+    callback settings-delete-cat(string);
+
+    callback backup-export-csv();
+    callback backup-export-json();
+    callback backup-import-merge();
+    callback backup-advance-replace();
+    callback backup-cancel-replace();
+    callback backup-execute-replace();
+    callback wipe-advance();
+    callback wipe-cancel();
+    callback wipe-execute();
+
+    // Onboarding Shell (safely below status bar / punch hole and above nav bar)
+    if root.show-onboarding : OnboardingView {
+        x: 0px;
+        y: Theme.safe-top;
+        width: parent.width;
+        height: parent.height - Theme.safe-top - Theme.safe-bottom;
+        step: root.onboarding-step;
+        income-display: root.onboarding-income-display;
+        selected-theme: Theme.mode;
+        next-step => { root.onboarding-next(); }
+        prev-step => { root.onboarding-prev(); }
+        skip-onboarding => { root.onboarding-skip(); }
+        keypad-press(k) => { root.onboarding-keypad(k); }
+        select-theme(t) => { root.set-theme-mode(t); }
+        finish-onboarding => { root.onboarding-finish(); }
+    }
+
+    // Main App Shell
+    if !root.show-onboarding : Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: Theme.bg;
+
+        // Animated Tab Viewport (smooth slide + crossfade between Ringkasan, Riwayat, Statistik, Pengaturan)
+        Rectangle {
+            x: 0px;
+            y: Theme.safe-top;
+            width: parent.width;
+            height: parent.height - Theme.safe-top - Theme.safe-bottom;
+            clip: true;
+            background: transparent;
+
+            HomeView {
+                x: (0 - root.active-tab) * 40px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                opacity: root.active-tab == 0 ? 1.0 : 0.0;
+                visible: root.active-tab == 0 || self.opacity > 0.01;
+                animate x, opacity { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+                period-kind: root.home-period-kind;
+                period-transitioning: root.home-period-transitioning;
+                period-transition-dir: root.home-period-transition-dir;
+                period-label: root.home-period-label;
+                can-prev: root.home-can-prev;
+                can-next: root.home-can-next;
+                is-current-period: root.home-is-current-period;
+                hero-caption: root.home-hero-caption;
+                hero-value: root.home-hero-value;
+                hero-subtext: root.home-hero-subtext;
+                balance-negative: root.home-balance-negative;
+                income-text: root.home-income-text;
+                expense-text: root.home-expense-text;
+                tx-count: root.home-tx-count;
+                avg-per-day-text: root.home-avg-per-day;
+                projected-expense-text: root.home-projected-expense;
+                safe-to-spend-text: root.home-safe-to-spend;
+                active-days-text: root.home-active-days;
+                biggest-expense-text: root.home-biggest-expense;
+                delta-pct-text: root.home-delta-pct;
+                yearly-avg-month-text: root.home-yearly-avg-month;
+                year-months-series: root.home-year-months-series;
+                breakdown: root.home-breakdown;
+                recent-transactions: root.home-recent-tx;
+
+                change-period-kind(k) => { root.home-change-period-kind(k); }
+                prev-period => { root.home-prev-period(); }
+                next-period => { root.home-next-period(); }
+                open-add-sheet => { root.open-add-transaction(); }
+                open-tx-detail(id) => { root.open-tx-detail(id); }
+            }
+
+            HistoryView {
+                x: (1 - root.active-tab) * 40px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                opacity: root.active-tab == 1 ? 1.0 : 0.0;
+                visible: root.active-tab == 1 || self.opacity > 0.01;
+                animate x, opacity { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+                search-query <=> root.history-search;
+                filters-open: root.history-filters-open;
+                filter-kind: root.history-filter-kind;
+                filter-category-id: root.history-filter-category-id;
+                filter-from <=> root.history-filter-from;
+                filter-to <=> root.history-filter-to;
+                all-categories: root.history-all-categories;
+                rows: root.history-rows;
+                total-count: root.history-total-count;
+
+                search-edited(q) => { root.history-search-edited(q); }
+                toggle-filters => { root.history-toggle-filters(); }
+                set-filter-kind(k) => { root.history-set-kind(k); }
+                set-filter-category(cid) => { root.history-set-category(cid); }
+                set-date-range(f, t) => { root.history-set-dates(f, t); }
+                reset-filters => { root.history-reset-filters(); }
+                load-more => { root.history-load-more(); }
+                open-tx-detail(id) => { root.open-tx-detail(id); }
+                swipe-delete-tx(id) => { root.history-swipe-delete(id); }
+            }
+
+            StatsView {
+                x: (2 - root.active-tab) * 40px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                opacity: root.active-tab == 2 ? 1.0 : 0.0;
+                visible: root.active-tab == 2 || self.opacity > 0.01;
+                animate x, opacity { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+                stats-kind: root.stats-kind;
+                period-transitioning: root.stats-period-transitioning;
+                period-transition-dir: root.stats-period-transition-dir;
+                period-label: root.stats-period-label;
+                can-prev: root.stats-can-prev;
+                can-next: root.stats-can-next;
+                is-current-period: root.stats-is-current-period;
+                chart-title: root.stats-chart-title;
+                max-axis-label: root.stats-max-axis;
+                avg-axis-label: root.stats-avg-axis;
+                avg-line-ratio: root.stats-avg-line-ratio;
+                delta-badge-text: root.stats-delta-badge;
+                total-expense-text: root.stats-total-expense;
+                secondary-avg-text: root.stats-secondary-avg;
+                bars: root.stats-bars;
+                biggest-expense-title: root.stats-biggest-title;
+                biggest-expense-sub: root.stats-biggest-sub;
+                peak-day-title: root.stats-peak-day-title;
+                peak-day-sub: root.stats-peak-day-sub;
+                active-days-text: root.stats-active-days;
+                projected-expense-text: root.stats-projected;
+                safe-to-spend-text: root.stats-safe-to-spend;
+
+                change-stats-kind(k) => { root.stats-change-kind(k); }
+                prev-period => { root.stats-prev-period(); }
+                next-period => { root.stats-next-period(); }
+            }
+
+            SettingsView {
+                x: (3 - root.active-tab) * 40px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                opacity: root.active-tab == 3 ? 1.0 : 0.0;
+                visible: root.active-tab == 3 || self.opacity > 0.01;
+                animate x, opacity { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+                subpage: root.settings-subpage;
+                current-theme: Theme.mode;
+                cat-tab-kind: root.settings-cat-tab;
+                managed-categories: root.settings-managed-categories;
+                cat-form-open: root.settings-cat-form-open;
+                cat-edit-id: root.settings-cat-edit-id;
+                cat-edit-is-system: root.settings-cat-edit-is-system;
+                cat-form-name <=> root.settings-cat-name;
+                cat-form-icon: root.settings-cat-icon;
+                cat-form-color: root.settings-cat-color;
+                replace-confirm-step: root.settings-replace-step;
+                wipe-confirm-step: root.settings-wipe-step;
+
+                navigate-subpage(p) => { root.settings-navigate(p); }
+                select-theme(t) => { root.set-theme-mode(t); }
+                select-cat-tab(k) => { root.settings-select-cat-tab(k); }
+                open-new-category => { root.settings-open-new-cat(); }
+                open-edit-category(c) => { root.settings-open-edit-cat(c); }
+                close-cat-form => { root.settings-close-cat-form(); }
+                select-cat-icon(ic) => { root.settings-select-cat-icon(ic); }
+                select-cat-color(col) => { root.settings-select-cat-color(col); }
+                save-category(nm) => { root.settings-save-cat(nm); }
+                toggle-archive-category(id, arch) => { root.settings-toggle-archive-cat(id, arch); }
+                delete-custom-category(id) => { root.settings-delete-cat(id); }
+                export-csv => { root.backup-export-csv(); }
+                export-json => { root.backup-export-json(); }
+                import-json-merge => { root.backup-import-merge(); }
+                advance-replace-confirm => { root.backup-advance-replace(); }
+                cancel-replace-confirm => { root.backup-cancel-replace(); }
+                execute-import-replace => { root.backup-execute-replace(); }
+                advance-wipe-confirm => { root.wipe-advance(); }
+                cancel-wipe-confirm => { root.wipe-cancel(); }
+                execute-wipe-data => { root.wipe-execute(); }
+            }
+        }
+
+        // Bottom Navigation Bar + Animated Floating Action Button (+)
+        Rectangle {
+            x: 0px;
+            width: parent.width;
+            height: 68px + Theme.safe-bottom;
+            y: parent.height - self.height;
+            background: Theme.surface;
+            border-width: 1px;
+            border-color: Theme.border;
+
+            HorizontalLayout {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: 68px;
+                padding-left: 8px;
+                padding-right: 8px;
+                spacing: 0px;
+
+                NavTabButton {
+                    icon: "home";
+                    label: "Ringkasan";
+                    active: root.active-tab == 0;
+                    clicked => { root.switch-tab(0); }
+                }
+
+                NavTabButton {
+                    icon: "clock";
+                    label: "Riwayat";
+                    active: root.active-tab == 1;
+                    clicked => { root.switch-tab(1); }
+                }
+
+                // Center FAB (+) slot with soft pulse ring, tactile press scale, and 0.75s rotate animation
+                Rectangle {
+                    width: 68px;
+                    height: 68px;
+                    background: transparent;
+
+                    // Soft halo ring when pressed
+                    Rectangle {
+                        width: fab-ta.pressed ? 64px : 54px;
+                        height: self.width;
+                        x: (parent.width - self.width) / 2;
+                        y: (fab-ta.pressed ? -14px : -12px) - ((self.height - 54px) / 2);
+                        border-radius: self.width / 2;
+                        background: Theme.accent.with-alpha(fab-ta.pressed ? 0.24 : 0.0);
+
+                        animate width, height, y, background { duration: 220ms; easing: ease-out-quad; }
+                    }
+
+                    // Main FAB button
+                    Rectangle {
+                        width: fab-ta.pressed ? 48px : 54px;
+                        height: self.width;
+                        x: (parent.width - self.width) / 2;
+                        y: fab-ta.pressed ? -9px : -12px;
+                        border-radius: self.width / 2;
+                        background: fab-ta.pressed ? Theme.accent.darker(0.16) : Theme.accent;
+
+                        animate width, height, y { duration: 150ms; easing: ease-out-quad; }
+                        animate background { duration: 180ms; easing: ease-out-quad; }
+
+                        Image {
+                            width: fab-ta.pressed ? 23px : 26px;
+                            height: self.width;
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            source: @image-url("assets/icons/plus.svg");
+                            colorize: Theme.on-accent;
+                            transform-rotation: root.add-sheet-open ? 45deg : 0deg;
+
+                            animate width, height { duration: 150ms; easing: ease-out-quad; }
+                            animate transform-rotation { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                        }
+
+                        fab-ta := TouchArea {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width;
+                            height: parent.height;
+                            clicked => { root.open-add-transaction(); }
+                        }
+                    }
+                }
+
+                NavTabButton {
+                    icon: "bar-chart";
+                    label: "Statistik";
+                    active: root.active-tab == 2;
+                    clicked => { root.switch-tab(2); }
+                }
+
+                NavTabButton {
+                    icon: "settings";
+                    label: "Pengaturan";
+                    active: root.active-tab == 3;
+                    clicked => { root.switch-tab(3); }
+                }
+            }
+        }
+
+        // Detail Transaction Modal
+        TransactionDetailModal {
+            width: parent.width;
+            height: parent.height;
+            open: root.detail-open;
+            tx: root.detail-tx;
+            confirm-delete-step: root.detail-confirm-delete;
+            close => { root.close-tx-detail(); }
+            edit-tx(id) => { root.detail-edit(id); }
+            request-delete => { root.detail-request-delete(); }
+            cancel-delete => { root.detail-cancel-delete(); }
+            confirm-delete(id) => { root.detail-confirm-delete-tx(id); }
+        }
+
+        // Bottom Sheet Add/Edit Transaction
+        AddTransactionSheet {
+            width: parent.width;
+            height: parent.height;
+            open: root.add-sheet-open;
+            is-edit: root.add-is-edit;
+            kind: root.add-kind;
+            amount-display: root.add-amount-display;
+            amount-valid: root.add-amount-valid;
+            categories: root.add-categories;
+            selected-category-id: root.add-selected-category-id;
+            occurred-on <=> root.add-occurred-on;
+            occurred-label: root.add-occurred-label;
+            is-future-date: root.add-is-future-date;
+            note <=> root.add-note;
+            note-len: root.add-note-len;
+            can-save: root.add-can-save;
+
+            close => { root.close-add-transaction(); }
+            toggle-kind(k) => { root.add-toggle-kind(k); }
+            keypad-press(k) => { root.add-keypad(k); }
+            select-category(cid) => { root.add-select-category(cid); }
+            shift-date(d) => { root.add-shift-date(d); }
+            set-today-date => { root.add-set-today(); }
+            date-edited(v) => { root.add-date-edited(v); }
+            note-edited(v) => { root.add-note-edited(v); }
+            save-clicked => { root.add-save(); }
+        }
+    }
+
+    // Floating Snackbar (Success & 5s Undo)
+    SnackbarBanner {
+        x: 16px;
+        width: parent.width - 32px;
+        y: parent.height - 134px - Theme.safe-bottom;
+        shown: root.snackbar-shown;
+        message: root.snackbar-message;
+        show-undo: root.snackbar-show-undo;
+        undo-clicked => { root.snackbar-undo(); }
+    }
+}

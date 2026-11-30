@@ -1,0 +1,700 @@
+import { ScrollView, LineEdit } from "std-widgets.slint";
+import { Theme, UiCategory } from "theme.slint";
+import { AppIcon, Card, CategoryBadge, PrimaryButton, GhostButton } from "components.slint";
+
+export component SettingsView inherits Rectangle {
+    // Sub-screen navigation: "root" | "categories" | "data" | "about"
+    in property <string> subpage: "root";
+    in property <string> current-theme: "system";
+
+    // Category management state
+    in property <string> cat-tab-kind: "expense"; // "expense" | "income"
+    in property <[UiCategory]> managed-categories: [];
+    in property <bool> cat-form-open: false;
+    in property <string> cat-edit-id: "";
+    in property <bool> cat-edit-is-system: false;
+    in-out property <string> cat-form-name: "";
+    in property <string> cat-form-icon: "dots";
+    in property <string> cat-form-color: "#14B8A6";
+
+    // Two-step confirmations for destructive actions
+    in property <int> replace-confirm-step: 0; // 0 = idle, 1 = step 1, 2 = step 2
+    in property <int> wipe-confirm-step: 0;    // 0 = idle, 1 = step 1, 2 = step 2
+
+    callback navigate-subpage(string);
+    callback select-theme(string);
+
+    // Category callbacks
+    callback select-cat-tab(string);
+    callback open-new-category();
+    callback open-edit-category(UiCategory);
+    callback close-cat-form();
+    callback select-cat-icon(string);
+    callback select-cat-color(string);
+    callback save-category(string);
+    callback toggle-archive-category(string, bool);
+    callback delete-custom-category(string);
+
+    // Data / Backup callbacks
+    callback export-csv();
+    callback export-json();
+    callback import-json-merge();
+    callback advance-replace-confirm();
+    callback cancel-replace-confirm();
+    callback execute-import-replace();
+    callback advance-wipe-confirm();
+    callback cancel-wipe-confirm();
+    callback execute-wipe-data();
+
+    background: Theme.bg;
+
+    ScrollView {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 12px;
+            padding-bottom: 92px;
+            spacing: 14px;
+
+            // Back header when inside a subpage
+            if root.subpage != "root" : HorizontalLayout {
+                spacing: 10px;
+                height: Theme.touch-min;
+
+                Rectangle {
+                    width: Theme.touch-min;
+                    height: Theme.touch-min;
+                    background: transparent;
+                    property <length> inset: back-ta.pressed ? 2.5px : 0px;
+                    Rectangle {
+                        x: parent.inset;
+                        y: parent.inset;
+                        width: parent.width - (parent.inset * 2);
+                        height: parent.height - (parent.inset * 2);
+                        border-radius: Theme.radius-sm;
+                        background: back-ta.pressed ? Theme.surface-muted : Theme.surface;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        animate x, y, width, height { duration: 95ms; easing: ease-out-quad; }
+                        animate background { duration: 100ms; easing: ease-out-quad; }
+                        AppIcon {
+                            x: (parent.width - self.width) / 2;
+                            y: (parent.height - self.height) / 2;
+                            name: "chevron-left";
+                            tint: Theme.text-primary;
+                        }
+                    }
+                    back-ta := TouchArea { clicked => { root.navigate-subpage("root"); } }
+                }
+
+                Text {
+                    text: root.subpage == "categories" ? "Kelola Kategori" :
+                          (root.subpage == "data" ? "Data & Cadangan" : "Tentang Aplikasi");
+                    color: Theme.text-primary;
+                    font-size: 18px;
+                    font-weight: 800;
+                    vertical-alignment: center;
+                }
+            }
+
+            // =====================================================
+            // SUBPAGE: ROOT SETTINGS
+            // =====================================================
+            if root.subpage == "root" : VerticalLayout {
+                spacing: 14px;
+
+                Text {
+                    text: "Pengaturan";
+                    color: Theme.text-primary;
+                    font-size: 22px;
+                    font-weight: 800;
+                }
+
+                // Theme Card
+                Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text {
+                            text: "Tema Tampilan";
+                            color: Theme.text-primary;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            for t in [
+                                { id: "system", label: "Ikuti sistem" },
+                                { id: "light", label: "Terang" },
+                                { id: "dark", label: "Gelap" },
+                            ] : Rectangle {
+                                horizontal-stretch: 1;
+                                height: Theme.touch-min;
+                                background: transparent;
+                                property <length> inset: th-ta.pressed ? 2px : 0px;
+
+                                Rectangle {
+                                    x: parent.inset;
+                                    y: parent.inset;
+                                    width: parent.width - (parent.inset * 2);
+                                    height: parent.height - (parent.inset * 2);
+                                    border-radius: Theme.radius-sm;
+                                    background: root.current-theme == t.id ? Theme.accent-soft :
+                                                (th-ta.pressed ? Theme.surface-muted : Theme.bg);
+                                    border-width: 1px;
+                                    border-color: root.current-theme == t.id ? Theme.accent : Theme.border;
+
+                                    animate x, y, width, height { duration: 95ms; easing: ease-out-quad; }
+                                    animate background, border-color { duration: 150ms; easing: ease-out-quad; }
+
+                                    Text {
+                                        text: t.label;
+                                        color: root.current-theme == t.id ? Theme.accent : Theme.text-primary;
+                                        font-size: 12px;
+                                        font-weight: root.current-theme == t.id ? 700 : 500;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        animate color { duration: 150ms; easing: ease-out-quad; }
+                                    }
+                                }
+
+                                th-ta := TouchArea { clicked => { root.select-theme(t.id); } }
+                            }
+                        }
+                    }
+                }
+
+                // Navigation items
+                Card {
+                    VerticalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+
+                        for nav in [
+                            { id: "categories", title: "Kelola Kategori", sub: "Tambah, ubah warna, atau arsipkan kategori" },
+                            { id: "data", title: "Data & Cadangan", sub: "Export CSV/JSON, Import JSON, Hapus semua data" },
+                            { id: "about", title: "Tentang Aplikasi", sub: "Versi aplikasi & jaminan privasi offline" },
+                        ] : Rectangle {
+                            min-height: 60px;
+                            border-radius: Theme.radius-sm;
+                            background: nav-ta.pressed ? Theme.surface-muted : transparent;
+                            animate background { duration: 110ms; easing: ease-out-quad; }
+
+                            HorizontalLayout {
+                                padding-left: 12px;
+                                padding-right: 12px;
+                                alignment: space-between;
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: nav.title;
+                                        color: Theme.text-primary;
+                                        font-size: 15px;
+                                        font-weight: 600;
+                                    }
+                                    Text {
+                                        text: nav.sub;
+                                        color: Theme.text-secondary;
+                                        font-size: 12px;
+                                    }
+                                }
+
+                                AppIcon {
+                                    y: (parent.height - self.height) / 2;
+                                    name: "chevron-right";
+                                    tint: Theme.text-muted;
+                                }
+                            }
+
+                            nav-ta := TouchArea {
+                                clicked => { root.navigate-subpage(nav.id); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // =====================================================
+            // SUBPAGE: KELOLA KATEGORI
+            // =====================================================
+            if root.subpage == "categories" : VerticalLayout {
+                spacing: 12px;
+
+                // Tab Pengeluaran | Pemasukan (with sliding active pill)
+                Rectangle {
+                    height: Theme.touch-min;
+                    border-radius: Theme.radius-md;
+                    background: Theme.surface-muted;
+                    property <length> half-w: (self.width - 8px) / 2;
+
+                    Rectangle {
+                        x: root.cat-tab-kind == "income" ? (4px + parent.half-w) : 4px;
+                        y: 4px;
+                        width: Math.max(0px, parent.half-w);
+                        height: parent.height - 8px;
+                        border-radius: Theme.radius-sm;
+                        background: Theme.surface;
+                        border-width: 1px;
+                        border-color: Theme.border.with-alpha(0.6);
+                        animate x { duration: 190ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                    }
+
+                    HorizontalLayout {
+                        padding: 4px;
+                        spacing: 0px;
+                        for k in [
+                            { id: "expense", label: "Pengeluaran" },
+                            { id: "income", label: "Pemasukan" },
+                        ] : Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: Theme.radius-sm;
+                            background: ct-ta.pressed && root.cat-tab-kind != k.id ? Theme.surface.with-alpha(0.4) : transparent;
+                            animate background { duration: 100ms; easing: ease-out-quad; }
+                            Text {
+                                text: k.label;
+                                color: root.cat-tab-kind == k.id ? Theme.text-primary : Theme.text-secondary;
+                                font-size: ct-ta.pressed ? 12.5px : 13px;
+                                font-weight: root.cat-tab-kind == k.id ? 700 : 500;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                animate color { duration: 150ms; easing: ease-out-quad; }
+                                animate font-size { duration: 90ms; easing: ease-out-quad; }
+                            }
+                            ct-ta := TouchArea { clicked => { root.select-cat-tab(k.id); } }
+                        }
+                    }
+                }
+
+                if !root.cat-form-open : PrimaryButton {
+                    label: "+ Tambah Kategori Baru";
+                    clicked => { root.open-new-category(); }
+                }
+
+                // Inline Add/Edit Category Card
+                if root.cat-form-open : Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 12px;
+
+                        Text {
+                            text: root.cat-edit-id == "" ? "Kategori Baru" :
+                                  (root.cat-edit-is-system ? "Ubah Kategori Sistem" : "Ubah Kategori");
+                            color: Theme.text-primary;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+
+                        LineEdit {
+                            height: Theme.touch-min;
+                            text <=> root.cat-form-name;
+                            placeholder-text: "Nama kategori (1–24 karakter)";
+                        }
+
+                        if !root.cat-edit-is-system : VerticalLayout {
+                            spacing: 6px;
+                            Text { text: "Pilih Ikon"; color: Theme.text-secondary; font-size: 12px; }
+                            ScrollView {
+                                height: 48px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    for ic in ["utensils", "cup-soda", "shopping-bag", "first-aid", "bus", "car", "wallet", "gift", "laptop", "plus", "dots"] : Rectangle {
+                                        width: 44px;
+                                        height: 44px;
+                                        border-radius: 10px;
+                                        background: root.cat-form-icon == ic ? Theme.accent-soft : Theme.bg;
+                                        border-width: root.cat-form-icon == ic ? 2px : 1px;
+                                        border-color: root.cat-form-icon == ic ? Theme.accent : Theme.border;
+
+                                        AppIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            name: ic;
+                                            tint: root.cat-form-icon == ic ? Theme.accent : Theme.text-primary;
+                                        }
+                                        TouchArea { clicked => { root.select-cat-icon(ic); } }
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            spacing: 6px;
+                            Text { text: "Pilih Warna"; color: Theme.text-secondary; font-size: 12px; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                for c in [
+                                    { hex: "#F59E0B", col: #F59E0B },
+                                    { hex: "#EC4899", col: #EC4899 },
+                                    { hex: "#6366F1", col: #6366F1 },
+                                    { hex: "#EF4444", col: #EF4444 },
+                                    { hex: "#10B981", col: #10B981 },
+                                    { hex: "#0EA5E9", col: #0EA5E9 },
+                                    { hex: "#8B5CF6", col: #8B5CF6 },
+                                    { hex: "#64748B", col: #64748B },
+                                ] : Rectangle {
+                                    horizontal-stretch: 1;
+                                    height: 36px;
+                                    border-radius: 18px;
+                                    background: c.col;
+                                    border-width: root.cat-form-color == c.hex ? 3px : 0px;
+                                    border-color: Theme.text-primary;
+                                    TouchArea { clicked => { root.select-cat-color(c.hex); } }
+                                }
+                            }
+                        }
+
+                        HorizontalLayout {
+                            spacing: 8px;
+                            GhostButton {
+                                horizontal-stretch: 1;
+                                label: "Batal";
+                                clicked => { root.close-cat-form(); }
+                            }
+                            PrimaryButton {
+                                horizontal-stretch: 1;
+                                label: "Simpan Kategori";
+                                clicked => { root.save-category(root.cat-form-name); }
+                            }
+                        }
+                    }
+                }
+
+                // Category rows
+                Card {
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 6px;
+
+                        for cat in root.managed-categories : Rectangle {
+                            min-height: 58px;
+                            border-radius: Theme.radius-sm;
+                            background: Theme.bg;
+
+                            HorizontalLayout {
+                                padding-left: 10px;
+                                padding-right: 10px;
+                                spacing: 8px;
+                                alignment: space-between;
+
+                                HorizontalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 10px;
+                                    CategoryBadge {
+                                        y: (parent.height - self.height) / 2;
+                                        icon: cat.icon;
+                                        tint: cat.tint;
+                                        badge-size: 36px;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        spacing: 2px;
+                                        Text {
+                                            text: cat.name + (cat.is_archived ? " · Arsip" : "");
+                                            color: cat.is_archived ? Theme.text-muted : Theme.text-primary;
+                                            font-size: 14px;
+                                            font-weight: 600;
+                                        }
+                                        Text {
+                                            text: (cat.is_system ? "Sistem · " : "Custom · ") + cat.tx_count + " transaksi";
+                                            color: Theme.text-secondary;
+                                            font-size: 11px;
+                                        }
+                                    }
+                                }
+
+                                HorizontalLayout {
+                                    spacing: 4px;
+
+                                    // Edit button
+                                    Rectangle {
+                                        width: 44px;
+                                        height: 44px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 8px;
+                                        background: Theme.surface;
+                                        AppIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            name: "edit";
+                                            tint: Theme.text-primary;
+                                            icon-size: 16px;
+                                        }
+                                        TouchArea { clicked => { root.open-edit-category(cat); } }
+                                    }
+
+                                    // Archive / Unarchive button
+                                    Rectangle {
+                                        width: 66px;
+                                        height: 44px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 8px;
+                                        background: Theme.surface;
+                                        Text {
+                                            text: cat.is_archived ? "Aktifkan" : "Arsip";
+                                            color: Theme.text-secondary;
+                                            font-size: 11px;
+                                            font-weight: 600;
+                                            horizontal-alignment: center;
+                                            vertical-alignment: center;
+                                        }
+                                        TouchArea {
+                                            clicked => { root.toggle-archive-category(cat.id, !cat.is_archived); }
+                                        }
+                                    }
+
+                                    // Hard delete ONLY for custom categories with 0 transactions
+                                    if !cat.is_system && cat.tx_count == 0 : Rectangle {
+                                        width: 44px;
+                                        height: 44px;
+                                        y: (parent.height - self.height) / 2;
+                                        border-radius: 8px;
+                                        background: Theme.expense-soft;
+                                        AppIcon {
+                                            x: (parent.width - self.width) / 2;
+                                            y: (parent.height - self.height) / 2;
+                                            name: "trash";
+                                            tint: Theme.danger;
+                                            icon-size: 16px;
+                                        }
+                                        TouchArea { clicked => { root.delete-custom-category(cat.id); } }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // =====================================================
+            // SUBPAGE: DATA / EXPORT / IMPORT / WIPE
+            // =====================================================
+            if root.subpage == "data" : VerticalLayout {
+                spacing: 14px;
+
+                Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text {
+                            text: "Ekspor Data Lokal";
+                            color: Theme.text-primary;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Simpan salinan cadangan JSON lengkap atau laporan transaksi CSV ke penyimpanan perangkat.";
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+                        PrimaryButton {
+                            label: "Export Backup JSON";
+                            clicked => { root.export-json(); }
+                        }
+                        GhostButton {
+                            label: "Export Transaksi CSV";
+                            clicked => { root.export-csv(); }
+                        }
+                    }
+                }
+
+                Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text {
+                            text: "Impor Cadangan JSON";
+                            color: Theme.text-primary;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Gabungkan (Merge) menjaga data lama dan hanya memperbarui transaksi yang lebih baru. Ganti Semua (Replace) menimpa seluruh database secara atomik.";
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+
+                        GhostButton {
+                            label: "Import JSON (Gabungkan / Merge)";
+                            clicked => { root.import-json-merge(); }
+                        }
+
+                        if root.replace-confirm-step == 0 : GhostButton {
+                            label: "Import JSON (Ganti Semua / Replace)";
+                            clicked => { root.advance-replace-confirm(); }
+                        }
+
+                        if root.replace-confirm-step == 1 : VerticalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Konfirmasi 1/2: Mode Replace akan menghapus seluruh data saat ini dan menggantinya dengan isi file backup.";
+                                color: Theme.danger;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                GhostButton {
+                                    horizontal-stretch: 1;
+                                    label: "Batal";
+                                    clicked => { root.cancel-replace-confirm(); }
+                                }
+                                PrimaryButton {
+                                    horizontal-stretch: 1;
+                                    label: "Lanjutkan (1/2)";
+                                    danger-style: true;
+                                    clicked => { root.advance-replace-confirm(); }
+                                }
+                            }
+                        }
+
+                        if root.replace-confirm-step == 2 : VerticalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Konfirmasi 2/2: Yakin ingin menimpa semua data dengan file backup JSON?";
+                                color: Theme.danger;
+                                font-size: 12px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                GhostButton {
+                                    horizontal-stretch: 1;
+                                    label: "Batal";
+                                    clicked => { root.cancel-replace-confirm(); }
+                                }
+                                PrimaryButton {
+                                    horizontal-stretch: 1;
+                                    label: "Pilih File & Timpa";
+                                    danger-style: true;
+                                    clicked => { root.execute-import-replace(); }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Wipe All Data (2-step confirmation)
+                Card {
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text {
+                            text: "Zona Berbahaya";
+                            color: Theme.danger;
+                            font-size: 15px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Hapus permanen seluruh transaksi dan kategori custom di perangkat ini.";
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                            wrap: word-wrap;
+                        }
+
+                        if root.wipe-confirm-step == 0 : PrimaryButton {
+                            label: "Hapus Semua Data";
+                            danger-style: true;
+                            clicked => { root.advance-wipe-confirm(); }
+                        }
+
+                        if root.wipe-confirm-step == 1 : VerticalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Konfirmasi 1/2: Tindakan ini tidak dapat dibatalkan kecuali kamu sudah membuat backup JSON.";
+                                color: Theme.danger;
+                                font-size: 12px;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                GhostButton {
+                                    horizontal-stretch: 1;
+                                    label: "Batal";
+                                    clicked => { root.cancel-wipe-confirm(); }
+                                }
+                                PrimaryButton {
+                                    horizontal-stretch: 1;
+                                    label: "Saya Mengerti (1/2)";
+                                    danger-style: true;
+                                    clicked => { root.advance-wipe-confirm(); }
+                                }
+                            }
+                        }
+
+                        if root.wipe-confirm-step == 2 : VerticalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Konfirmasi 2/2: Hapus semua data sekarang dan kembali ke pengaturan awal?";
+                                color: Theme.danger;
+                                font-size: 12px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                            }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                GhostButton {
+                                    horizontal-stretch: 1;
+                                    label: "Batal";
+                                    clicked => { root.cancel-wipe-confirm(); }
+                                }
+                                PrimaryButton {
+                                    horizontal-stretch: 1;
+                                    label: "Ya, Hapus Semua";
+                                    danger-style: true;
+                                    clicked => { root.execute-wipe-data(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // =====================================================
+            // SUBPAGE: TENTANG
+            // =====================================================
+            if root.subpage == "about" : Card {
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    Text {
+                        text: "HM(Habit and Money) Tracker";
+                        color: Theme.text-primary;
+                        font-size: 22px;
+                        font-weight: 800;
+                        wrap: word-wrap;
+                    }
+                    Text {
+                        text: "Versi 0.1.0 · Pencatat Keuangan Pribadi (Offline-First)";
+                        color: Theme.text-secondary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+
+                    Rectangle { height: 1px; background: Theme.border; }
+
+                    Text {
+                        text: "Pernyataan Privasi";
+                        color: Theme.text-primary;
+                        font-size: 15px;
+                        font-weight: 700;
+                    }
+                    Text {
+                        text: "HM(Habit and Money) Tracker dibangun dengan prinsip privasi mutlak dan offline-first. Aplikasi ini tidak meminta izin INTERNET, tidak memerlukan akun atau login, tidak memuat iklan, dan tidak mengirim telemetri atau data apa pun keluar dari perangkat Anda. Seluruh catatan keuangan disimpan secara eksklusif pada database SQLite lokal di ruang penyimpanan privat aplikasi.";
+                        color: Theme.text-secondary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}

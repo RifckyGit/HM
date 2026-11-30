@@ -1,0 +1,29 @@
+[package]
+name = "duitku-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "duitku_app"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "duitku-app"
+path = "src/main.rs"
+
+[dependencies]
+duitku-core = { path = "../core" }
+slint.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+log.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger.workspace = true
+jni.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true

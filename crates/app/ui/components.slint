@@ -1,0 +1,588 @@
+import { Theme, UiTxItem } from "theme.slint";
+
+export component AppIcon inherits Rectangle {
+    in property <string> name: "dots";
+    in property <color> tint: Theme.text-primary;
+    in property <length> icon-size: 20px;
+
+    width: root.icon-size;
+    height: root.icon-size;
+    background: transparent;
+
+    Image {
+        width: parent.width;
+        height: parent.height;
+        colorize: root.tint;
+        animate colorize { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        source: root.name == "utensils" ? @image-url("assets/icons/utensils.svg") :
+                root.name == "cup-soda" ? @image-url("assets/icons/cup-soda.svg") :
+                root.name == "shopping-bag" ? @image-url("assets/icons/shopping-bag.svg") :
+                root.name == "first-aid" ? @image-url("assets/icons/first-aid.svg") :
+                root.name == "wallet" ? @image-url("assets/icons/wallet.svg") :
+                root.name == "gift" ? @image-url("assets/icons/gift.svg") :
+                root.name == "laptop" ? @image-url("assets/icons/laptop.svg") :
+                root.name == "plus" ? @image-url("assets/icons/plus.svg") :
+                root.name == "bus" ? @image-url("assets/icons/bus.svg") :
+                root.name == "car" ? @image-url("assets/icons/car.svg") :
+                root.name == "home" ? @image-url("assets/icons/home.svg") :
+                root.name == "clock" ? @image-url("assets/icons/clock.svg") :
+                root.name == "bar-chart" ? @image-url("assets/icons/bar-chart.svg") :
+                root.name == "settings" ? @image-url("assets/icons/settings.svg") :
+                root.name == "backspace" ? @image-url("assets/icons/backspace.svg") :
+                root.name == "trash" ? @image-url("assets/icons/trash.svg") :
+                root.name == "search" ? @image-url("assets/icons/search.svg") :
+                root.name == "chevron-left" ? @image-url("assets/icons/chevron-left.svg") :
+                root.name == "chevron-right" ? @image-url("assets/icons/chevron-right.svg") :
+                root.name == "edit" ? @image-url("assets/icons/edit.svg") :
+                root.name == "archive" ? @image-url("assets/icons/archive.svg") :
+                root.name == "download" ? @image-url("assets/icons/download.svg") :
+                root.name == "upload" ? @image-url("assets/icons/upload.svg") :
+                root.name == "check" ? @image-url("assets/icons/check.svg") :
+                @image-url("assets/icons/dots.svg");
+    }
+}
+
+export component CategoryBadge inherits Rectangle {
+    in property <string> icon: "dots";
+    in property <color> tint: #64748B;
+    in property <length> badge-size: 40px;
+
+    width: root.badge-size;
+    height: root.badge-size;
+    border-radius: root.badge-size / 2;
+    background: root.tint.with-alpha(0.16);
+
+    AppIcon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        name: root.icon;
+        tint: root.tint;
+        icon-size: root.badge-size * 0.5;
+    }
+}
+
+export component Card inherits Rectangle {
+    background: Theme.surface;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+}
+
+export component PrimaryButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> danger-style: false;
+    callback clicked();
+
+    property <length> press-inset: (ta.pressed && root.enabled) ? 2.5px : 0px;
+
+    min-height: Theme.touch-min;
+    background: transparent;
+
+    Rectangle {
+        x: root.press-inset;
+        y: root.press-inset;
+        width: parent.width - (root.press-inset * 2);
+        height: parent.height - (root.press-inset * 2);
+        border-radius: Theme.radius-md;
+        background: !root.enabled ? Theme.surface-muted :
+                    (root.danger-style ?
+                        (ta.pressed ? Theme.danger.darker(0.16) : Theme.danger) :
+                        (ta.pressed ? Theme.accent.darker(0.16) : Theme.accent));
+
+        animate x, y, width, height { duration: 100ms; easing: ease-out-quad; }
+        animate background { duration: 120ms; easing: ease-out-quad; }
+
+        Text {
+            text: root.label;
+            color: !root.enabled ? Theme.text-muted : Theme.on-accent;
+            font-size: 15px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            animate color { duration: 120ms; easing: ease-out-quad; }
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component GhostButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    property <length> press-inset: (ta.pressed && root.enabled) ? 2px : 0px;
+
+    min-height: Theme.touch-min;
+    background: transparent;
+
+    Rectangle {
+        x: root.press-inset;
+        y: root.press-inset;
+        width: parent.width - (root.press-inset * 2);
+        height: parent.height - (root.press-inset * 2);
+        border-radius: Theme.radius-md;
+        background: ta.pressed ? Theme.surface-muted : transparent;
+        border-width: 1px;
+        border-color: ta.pressed ? Theme.accent.with-alpha(0.5) : Theme.border;
+
+        animate x, y, width, height { duration: 100ms; easing: ease-out-quad; }
+        animate background, border-color { duration: 120ms; easing: ease-out-quad; }
+
+        Text {
+            text: root.label;
+            color: root.enabled ? Theme.text-primary : Theme.text-muted;
+            font-size: 14px;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+
+    ta := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component PeriodSegmentedControl inherits Rectangle {
+    in property <string> selected: "month"; // "day" | "month" | "year"
+    callback select-kind(string);
+
+    property <int> selected-index: root.selected == "day" ? 0 : (root.selected == "year" ? 2 : 1);
+    property <length> seg-width: (self.width - 8px) / 3;
+
+    height: Theme.touch-min;
+    background: Theme.surface-muted;
+    border-radius: Theme.radius-md;
+
+    // Smooth sliding active pill indicator (0.75s)
+    Rectangle {
+        x: 4px + (root.selected-index * root.seg-width);
+        y: 4px;
+        width: Math.max(0px, root.seg-width);
+        height: parent.height - 8px;
+        border-radius: Theme.radius-sm;
+        background: Theme.surface;
+        border-width: 1px;
+        border-color: Theme.border.with-alpha(0.6);
+
+        animate x { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+    }
+
+    HorizontalLayout {
+        padding: 4px;
+        spacing: 0px;
+
+        for item in [
+            { key: "day", title: "Harian" },
+            { key: "month", title: "Bulanan" },
+            { key: "year", title: "Tahunan" },
+        ] : Rectangle {
+            horizontal-stretch: 1;
+            border-radius: Theme.radius-sm;
+            background: seg-ta.pressed && root.selected != item.key ? Theme.surface.with-alpha(0.45) : transparent;
+            animate background { duration: 160ms; easing: ease-out-quad; }
+
+            Text {
+                text: item.title;
+                color: root.selected == item.key ? Theme.accent : Theme.text-secondary;
+                font-size: seg-ta.pressed ? 12.5px : 13px;
+                font-weight: root.selected == item.key ? 700 : 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+
+                animate color { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                animate font-size { duration: 120ms; easing: ease-out-quad; }
+            }
+
+            seg-ta := TouchArea {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                clicked => { root.select-kind(item.key); }
+            }
+        }
+    }
+}
+
+export component PeriodNavigator inherits Rectangle {
+    in property <string> label;
+    in property <bool> can-prev: true;
+    in property <bool> can-next: false;
+    callback prev();
+    callback next();
+
+    height: Theme.touch-min;
+    background: transparent;
+
+    HorizontalLayout {
+        alignment: space-between;
+        spacing: 8px;
+
+        Rectangle {
+            width: Theme.touch-min;
+            height: Theme.touch-min;
+            background: transparent;
+
+            property <length> inset: (prev-ta.pressed && root.can-prev) ? 2.5px : 0px;
+
+            Rectangle {
+                x: parent.inset;
+                y: parent.inset;
+                width: parent.width - (parent.inset * 2);
+                height: parent.height - (parent.inset * 2);
+                border-radius: Theme.radius-sm;
+                background: prev-ta.pressed && root.can-prev ? Theme.surface-muted : Theme.surface;
+                border-width: 1px;
+                border-color: prev-ta.pressed && root.can-prev ? Theme.accent.with-alpha(0.5) : Theme.border;
+                opacity: root.can-prev ? 1.0 : 0.4;
+
+                animate x, y, width, height { duration: 95ms; easing: ease-out-quad; }
+                animate background, border-color, opacity { duration: 130ms; easing: ease-out-quad; }
+
+                AppIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    name: "chevron-left";
+                    tint: root.can-prev ? Theme.text-primary : Theme.text-muted;
+                }
+            }
+
+            prev-ta := TouchArea {
+                enabled: root.can-prev;
+                clicked => { root.prev(); }
+            }
+        }
+
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            color: Theme.text-primary;
+            font-size: 16px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+
+        Rectangle {
+            width: Theme.touch-min;
+            height: Theme.touch-min;
+            background: transparent;
+
+            property <length> inset: (next-ta.pressed && root.can-next) ? 2.5px : 0px;
+
+            Rectangle {
+                x: parent.inset;
+                y: parent.inset;
+                width: parent.width - (parent.inset * 2);
+                height: parent.height - (parent.inset * 2);
+                border-radius: Theme.radius-sm;
+                background: next-ta.pressed && root.can-next ? Theme.surface-muted : Theme.surface;
+                border-width: 1px;
+                border-color: next-ta.pressed && root.can-next ? Theme.accent.with-alpha(0.5) : Theme.border;
+                opacity: root.can-next ? 1.0 : 0.4;
+
+                animate x, y, width, height { duration: 95ms; easing: ease-out-quad; }
+                animate background, border-color, opacity { duration: 130ms; easing: ease-out-quad; }
+
+                AppIcon {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    name: "chevron-right";
+                    tint: Theme.text-primary;
+                }
+            }
+
+            next-ta := TouchArea {
+                enabled: root.can-next;
+                clicked => { root.next(); }
+            }
+        }
+    }
+}
+
+export component EmptyStateCard inherits Card {
+    in property <string> title: "Belum ada catatan";
+    in property <string> subtitle: "Catat pengeluaran atau pemasukan pertamamu dalam hitungan detik.";
+    in property <string> cta-label: "";
+    callback cta-clicked();
+
+    VerticalLayout {
+        padding: 24px;
+        spacing: 10px;
+        alignment: center;
+
+        Text {
+            text: root.title;
+            color: Theme.text-primary;
+            font-size: 16px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
+
+        Text {
+            text: root.subtitle;
+            color: Theme.text-secondary;
+            font-size: 13px;
+            wrap: word-wrap;
+            horizontal-alignment: center;
+        }
+
+        if root.cta-label != "" : PrimaryButton {
+            label: root.cta-label;
+            clicked => { root.cta-clicked(); }
+        }
+    }
+}
+
+export component SnackbarBanner inherits Rectangle {
+    in property <bool> shown: false;
+    in property <string> message: "";
+    in property <bool> show-undo: false;
+    callback undo-clicked();
+    callback dismiss();
+
+    property <float> anim-progress: root.shown ? 1.0 : 0.0;
+    animate anim-progress { duration: 200ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+    visible: root.shown || root.anim-progress > 0.01;
+    height: 52px;
+    background: transparent;
+
+    Rectangle {
+        x: 0px;
+        y: (1.0 - root.anim-progress) * 18px;
+        width: parent.width;
+        height: parent.height;
+        opacity: root.anim-progress;
+        border-radius: Theme.radius-md;
+        background: Theme.is-dark ? #F8FAFC : #0F172A;
+
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 12px;
+            spacing: 12px;
+            alignment: space-between;
+
+            Text {
+                horizontal-stretch: 1;
+                text: root.message;
+                color: Theme.is-dark ? #0F172A : #F8FAFC;
+                font-size: 13px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.show-undo : Rectangle {
+                width: 76px;
+                height: 40px;
+                y: (parent.height - self.height) / 2;
+                border-radius: Theme.radius-sm;
+                background: undo-ta.pressed ? Theme.accent.with-alpha(0.25) : transparent;
+                animate background { duration: 100ms; easing: ease-out-quad; }
+
+                Text {
+                    text: "URUNGKAN";
+                    color: Theme.is-dark ? #0D9488 : #2DD4BF;
+                    font-size: 13px;
+                    font-weight: 700;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                undo-ta := TouchArea {
+                    clicked => { root.undo-clicked(); }
+                }
+            }
+        }
+    }
+}
+
+export component TransactionDetailModal inherits Rectangle {
+    in property <bool> open: false;
+    in property <UiTxItem> tx;
+    in property <bool> confirm-delete-step: false;
+    callback close();
+    callback edit-tx(string);
+    callback request-delete();
+    callback cancel-delete();
+    callback confirm-delete(string);
+
+    property <float> anim-progress: root.open ? 1.0 : 0.0;
+    animate anim-progress { duration: 200ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+    visible: root.open || root.anim-progress > 0.01;
+    background: #000000.with-alpha(0.54 * root.anim-progress);
+
+    TouchArea {
+        enabled: root.open;
+        clicked => { root.close(); }
+    }
+
+    Card {
+        x: 16px;
+        width: parent.width - 32px;
+        y: ((parent.height - self.height) / 2) + ((1.0 - root.anim-progress) * 24px);
+        opacity: root.anim-progress;
+
+        // Absorb touches inside card
+        TouchArea {}
+
+        VerticalLayout {
+            padding: 20px;
+            spacing: 16px;
+
+            HorizontalLayout {
+                alignment: space-between;
+                spacing: 12px;
+
+                HorizontalLayout {
+                    spacing: 12px;
+                    CategoryBadge {
+                        icon: root.tx.category_icon;
+                        tint: root.tx.category_tint;
+                        badge-size: 44px;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: root.tx.category_name;
+                            color: Theme.text-primary;
+                            font-size: 16px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: root.tx.kind == "income" ? "Pemasukan" : "Pengeluaran";
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                        }
+                    }
+                }
+
+                Rectangle {
+                    width: Theme.touch-min;
+                    height: Theme.touch-min;
+                    border-radius: Theme.radius-sm;
+                    Text {
+                        text: "✕";
+                        color: Theme.text-secondary;
+                        font-size: 18px;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                    TouchArea { clicked => { root.close(); } }
+                }
+            }
+
+            Text {
+                text: root.tx.amount_text;
+                color: root.tx.kind == "income" ? Theme.income : Theme.expense;
+                font-size: 28px;
+                font-weight: 800;
+            }
+
+            Rectangle {
+                height: 1px;
+                background: Theme.border;
+            }
+
+            VerticalLayout {
+                spacing: 8px;
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Tanggal";
+                        color: Theme.text-secondary;
+                        font-size: 13px;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        if root.tx.is_future : Rectangle {
+                            height: 22px;
+                            width: 96px;
+                            border-radius: 11px;
+                            background: Theme.accent-soft;
+                            Text {
+                                text: "Tanggal depan";
+                                color: Theme.accent;
+                                font-size: 11px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                        Text {
+                            text: root.tx.occurred_label;
+                            color: Theme.text-primary;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    alignment: space-between;
+                    Text {
+                        text: "Catatan";
+                        color: Theme.text-secondary;
+                        font-size: 13px;
+                    }
+                    Text {
+                        text: root.tx.note == "" ? "—" : root.tx.note;
+                        color: Theme.text-primary;
+                        font-size: 13px;
+                        wrap: word-wrap;
+                        horizontal-alignment: right;
+                    }
+                }
+            }
+
+            if !root.confirm-delete-step : HorizontalLayout {
+                spacing: 10px;
+                GhostButton {
+                    horizontal-stretch: 1;
+                    label: "Edit";
+                    clicked => { root.edit-tx(root.tx.id); }
+                }
+                PrimaryButton {
+                    horizontal-stretch: 1;
+                    label: "Hapus";
+                    danger-style: true;
+                    clicked => { root.request-delete(); }
+                }
+            }
+
+            if root.confirm-delete-step : VerticalLayout {
+                spacing: 10px;
+                Text {
+                    text: "Hapus transaksi ini? Kamu masih bisa mengurungkan selama 5 detik.";
+                    color: Theme.danger;
+                    font-size: 13px;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    spacing: 10px;
+                    GhostButton {
+                        horizontal-stretch: 1;
+                        label: "Batal";
+                        clicked => { root.cancel-delete(); }
+                    }
+                    PrimaryButton {
+                        horizontal-stretch: 1;
+                        label: "Ya, Hapus";
+                        danger-style: true;
+                        clicked => { root.confirm-delete(root.tx.id); }
+                    }
+                }
+            }
+        }
+    }
+}

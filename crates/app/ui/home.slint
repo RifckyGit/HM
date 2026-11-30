@@ -1,0 +1,479 @@
+import { ScrollView } from "std-widgets.slint";
+import { Theme, UiBreakdownItem, UiTxItem, UiSeriesBar } from "theme.slint";
+import {
+    Card, PeriodSegmentedControl, PeriodNavigator, CategoryBadge, EmptyStateCard
+} from "components.slint";
+
+export component HomeView inherits Rectangle {
+    in property <string> period-kind: "month";
+    in property <bool> period-transitioning: false;
+    in property <int> period-transition-dir: 1;
+    in property <string> period-label: "";
+    in property <bool> can-prev: true;
+    in property <bool> can-next: false;
+    in property <bool> is-current-period: true;
+
+    // Hero & summary values (pre-formatted by core/bridge)
+    in property <string> hero-caption: "Sisa Uang";
+    in property <string> hero-value: "Rp0";
+    in property <string> hero-subtext: "";
+    in property <bool> balance-negative: false;
+    in property <string> income-text: "Rp0";
+    in property <string> expense-text: "Rp0";
+    in property <int> tx-count: 0;
+
+    // Mode bulanan / tahunan details
+    in property <string> avg-per-day-text: "Rp0";
+    in property <string> projected-expense-text: "Rp0";
+    in property <string> safe-to-spend-text: "Rp0";
+    in property <string> active-days-text: "0 hari";
+    in property <string> biggest-expense-text: "—";
+    in property <string> delta-pct-text: "";
+    in property <string> yearly-avg-month-text: "Rp0";
+
+    in property <[UiSeriesBar]> year-months-series: [];
+    in property <[UiBreakdownItem]> breakdown: [];
+    in property <[UiTxItem]> recent-transactions: [];
+
+    callback change-period-kind(string);
+    callback prev-period();
+    callback next-period();
+    callback open-add-sheet();
+    callback open-tx-detail(string);
+
+    background: Theme.bg;
+
+    states [
+        entering when root.period-transitioning : {
+            period-panel.x: root.period-transition-dir * 44px;
+            period-panel.opacity: 0.0;
+            out {
+                animate period-panel.x, period-panel.opacity {
+                    duration: 750ms;
+                    easing: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+                }
+            }
+        }
+    ]
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 0px;
+
+        // Top pinned Harian | Bulanan | Tahunan switcher
+        HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-top: 12px;
+            padding-bottom: 8px;
+
+            PeriodSegmentedControl {
+                horizontal-stretch: 1;
+                selected: root.period-kind;
+                select-kind(k) => { root.change-period-kind(k); }
+            }
+        }
+
+        // Animated period viewport (smooth 0.75s directional slide + fade on Harian/Bulanan/Tahunan switch)
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            background: transparent;
+
+            period-panel := Rectangle {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                height: parent.height;
+                opacity: 1.0;
+                background: transparent;
+
+                ScrollView {
+                    width: parent.width;
+                    height: parent.height;
+
+                    VerticalLayout {
+                        padding-left: 16px;
+                        padding-right: 16px;
+                        padding-top: 6px;
+                        padding-bottom: 92px;
+                        spacing: 14px;
+
+            PeriodNavigator {
+                label: root.period-label;
+                can-prev: root.can-prev;
+                can-next: root.can-next;
+                prev => { root.prev-period(); }
+                next => { root.next-period(); }
+            }
+
+            // Hero Card
+            Card {
+                VerticalLayout {
+                    padding: 18px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: root.hero-caption;
+                            color: Theme.text-secondary;
+                            font-size: 13px;
+                            font-weight: 600;
+                        }
+                        if root.delta-pct-text != "" : Rectangle {
+                            height: 24px;
+                            width: 110px;
+                            border-radius: 12px;
+                            background: Theme.surface-muted;
+                            Text {
+                                text: root.delta-pct-text;
+                                color: Theme.text-secondary;
+                                font-size: 11px;
+                                font-weight: 600;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+
+                    Text {
+                        text: root.hero-value;
+                        color: root.period-kind == "day" ? Theme.text-primary :
+                               (root.balance-negative ? Theme.expense : Theme.text-primary);
+                        font-size: 32px;
+                        font-weight: 800;
+                    }
+
+                    if root.hero-subtext != "" : Text {
+                        text: root.hero-subtext;
+                        color: Theme.text-secondary;
+                        font-size: 12px;
+                        wrap: word-wrap;
+                    }
+
+                    // Masuk & Keluar pills
+                    HorizontalLayout {
+                        spacing: 10px;
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            min-height: 54px;
+                            border-radius: Theme.radius-sm;
+                            background: Theme.income-soft;
+
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 2px;
+                                Text {
+                                    text: "Masuk";
+                                    color: Theme.income;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: root.income-text;
+                                    color: Theme.income;
+                                    font-size: 15px;
+                                    font-weight: 700;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            min-height: 54px;
+                            border-radius: Theme.radius-sm;
+                            background: Theme.expense-soft;
+
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 2px;
+                                Text {
+                                    text: "Keluar";
+                                    color: Theme.expense;
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                }
+                                Text {
+                                    text: root.expense-text;
+                                    color: Theme.expense;
+                                    font-size: 15px;
+                                    font-weight: 700;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Mode Bulanan ringkasan metrik
+            if root.period-kind == "month" && root.tx-count > 0 : Card {
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: "Rata-rata / hari"; color: Theme.text-secondary; font-size: 11px; }
+                            Text { text: root.avg-per-day-text; color: Theme.text-primary; font-size: 14px; font-weight: 700; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: "Hari aktif belanja"; color: Theme.text-secondary; font-size: 11px; }
+                            Text { text: root.active-days-text; color: Theme.text-primary; font-size: 14px; font-weight: 700; }
+                        }
+                    }
+
+                    if root.is-current-period : HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: "Proyeksi akhir bulan"; color: Theme.text-secondary; font-size: 11px; }
+                            Text { text: root.projected-expense-text; color: Theme.text-primary; font-size: 14px; font-weight: 700; }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text { text: "Aman dipakai / hari"; color: Theme.text-secondary; font-size: 11px; }
+                            Text { text: root.safe-to-spend-text; color: Theme.accent; font-size: 14px; font-weight: 700; }
+                        }
+                    }
+
+                    Rectangle { height: 1px; background: Theme.border; }
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text { text: "Pengeluaran terbesar"; color: Theme.text-secondary; font-size: 12px; }
+                        Text { text: root.biggest-expense-text; color: Theme.text-primary; font-size: 12px; font-weight: 600; overflow: elide; }
+                    }
+                }
+            }
+
+            // Mode Tahunan 12-bulan series chart
+            if root.period-kind == "year" && root.tx-count > 0 : Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 10px;
+
+                    HorizontalLayout {
+                        alignment: space-between;
+                        Text {
+                            text: "Tren 12 Bulan";
+                            color: Theme.text-primary;
+                            font-size: 14px;
+                            font-weight: 700;
+                        }
+                        Text {
+                            text: "Rata-rata/bln: " + root.yearly-avg-month-text;
+                            color: Theme.text-secondary;
+                            font-size: 12px;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        height: 110px;
+                        spacing: 4px;
+                        alignment: space-between;
+
+                        for bar in root.year-months-series : VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: end;
+                            spacing: 4px;
+
+                            Rectangle {
+                                height: 84px;
+                                background: transparent;
+
+                                Rectangle {
+                                    width: parent.width * 0.72;
+                                    x: (parent.width - self.width) / 2;
+                                    height: Math.max(3px, 80px * bar.ratio);
+                                    y: parent.height - self.height;
+                                    border-radius: 4px;
+                                    background: bar.ratio > 0 ? Theme.accent : Theme.surface-muted;
+                                    animate height { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                                    animate background { duration: 160ms; easing: ease-out-quad; }
+                                }
+                            }
+
+                            Text {
+                                text: bar.label;
+                                color: Theme.text-secondary;
+                                font-size: 9px;
+                                horizontal-alignment: center;
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Empty State when period has no transactions
+            if root.tx-count == 0 : EmptyStateCard {
+                title: "Belum ada transaksi di periode ini";
+                subtitle: "Ketuk tombol + atau tombol di bawah untuk mencatat pengeluaran atau pemasukan.";
+                cta-label: "+ Catat Transaksi";
+                cta-clicked => { root.open-add-sheet(); }
+            }
+
+            // Breakdown Kategori Pengeluaran
+            if root.breakdown.length > 0 : Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    Text {
+                        text: "Kategori Pengeluaran";
+                        color: Theme.text-primary;
+                        font-size: 15px;
+                        font-weight: 700;
+                    }
+
+                    for item in root.breakdown : VerticalLayout {
+                        spacing: 6px;
+
+                        HorizontalLayout {
+                            alignment: space-between;
+                            spacing: 8px;
+
+                            HorizontalLayout {
+                                spacing: 8px;
+                                CategoryBadge {
+                                    icon: item.icon;
+                                    tint: item.tint;
+                                    badge-size: 28px;
+                                }
+                                Text {
+                                    text: item.name;
+                                    color: Theme.text-primary;
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: item.count_text;
+                                    color: Theme.text-secondary;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Text {
+                                    text: item.total_text;
+                                    color: Theme.text-primary;
+                                    font-size: 13px;
+                                    font-weight: 700;
+                                    vertical-alignment: center;
+                                }
+                                Text {
+                                    text: item.share_pct_text;
+                                    color: Theme.text-secondary;
+                                    font-size: 11px;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            height: 6px;
+                            border-radius: 3px;
+                            background: Theme.surface-muted;
+
+                            Rectangle {
+                                x: 0px;
+                                width: parent.width * Math.clamp(item.share_ratio, 0.0, 1.0);
+                                height: parent.height;
+                                border-radius: 3px;
+                                background: item.tint;
+                                animate width { duration: 750ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 5 Transaksi Terakhir
+            if root.recent-transactions.length > 0 : Card {
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 8px;
+
+                    Text {
+                        text: "Transaksi Terakhir";
+                        color: Theme.text-primary;
+                        font-size: 15px;
+                        font-weight: 700;
+                    }
+
+                    for tx in root.recent-transactions : Rectangle {
+                        min-height: 54px;
+                        border-radius: Theme.radius-sm;
+                        background: row-ta.pressed ? Theme.surface-muted : transparent;
+                        animate background { duration: 110ms; easing: ease-out-quad; }
+
+                        HorizontalLayout {
+                            padding-top: 6px;
+                            padding-bottom: 6px;
+                            spacing: 10px;
+                            alignment: space-between;
+
+                            HorizontalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 10px;
+
+                                CategoryBadge {
+                                    icon: tx.category_icon;
+                                    tint: tx.category_tint;
+                                    badge-size: 38px;
+                                }
+
+                                VerticalLayout {
+                                    alignment: center;
+                                    spacing: 2px;
+                                    Text {
+                                        text: tx.note != "" ? tx.note : tx.category_name;
+                                        color: Theme.text-primary;
+                                        font-size: 14px;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: tx.category_name + " · " + tx.occurred_label;
+                                        color: Theme.text-secondary;
+                                        font-size: 11px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: tx.amount_text;
+                                color: tx.kind == "income" ? Theme.income : Theme.expense;
+                                font-size: 14px;
+                                font-weight: 700;
+                                vertical-alignment: center;
+                            }
+                        }
+
+                        row-ta := TouchArea {
+                            clicked => { root.open-tx-detail(tx.id); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+}
+}
+}
